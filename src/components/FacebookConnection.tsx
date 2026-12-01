@@ -32,8 +32,6 @@ declare global {
 }
 
 const FACEBOOK_APP_ID = '2191244821521250'
-const FACEBOOK_TOKEN_KEY = 'spotlight-facebook-provider-token'
-
 let facebookSdkPromise: Promise<FacebookSdk> | null = null
 
 function loadFacebookSdk(): Promise<FacebookSdk> {
@@ -142,11 +140,6 @@ export function FacebookConnection() {
     let providerToken: string
     try {
       providerToken = await requestFacebookFriendToken()
-      try {
-        window.sessionStorage.setItem(FACEBOOK_TOKEN_KEY, providerToken)
-      } catch {
-        // The token is still available in memory for this request.
-      }
     } catch (error) {
       setBusy(false)
       toast(error instanceof Error ? error.message : 'Facebook could not provide friend access.')
@@ -201,11 +194,6 @@ export function FacebookConnection() {
     if (error) {
       toast(error.message)
       return
-    }
-    try {
-      window.sessionStorage.removeItem(FACEBOOK_TOKEN_KEY)
-    } catch {
-      // Ignore unavailable browser storage.
     }
     setMatches([])
     setHasSynced(false)
