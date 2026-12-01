@@ -39,7 +39,7 @@ export function FacebookConnection() {
     const { error } = await supabase.auth.linkIdentity({
       provider: 'facebook',
       options: {
-        scopes: 'user_friends',
+        scopes: 'email,user_friends',
         redirectTo,
       },
     })
@@ -51,11 +51,16 @@ export function FacebookConnection() {
   async function findFriends() {
     setBusy(true)
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
-    const providerToken = sessionData.session?.provider_token
-      ?? window.sessionStorage.getItem('spotlight-facebook-provider-token')
+    let cachedProviderToken: string | null = null
+    try {
+      cachedProviderToken = window.sessionStorage.getItem('spotlight-facebook-provider-token')
+    } catch {
+      // Continue with the in-memory session token if browser storage is blocked.
+    }
+    const providerToken = sessionData.session?.provider_token ?? cachedProviderToken
     if (sessionError || !providerToken) {
       setBusy(false)
-      toast('Facebook did not provide the permission needed to find friends. Please try connecting Facebook again.')
+      toast('Facebook is linked, but Spotlight did not receive its access token. The connection callback needs another attempt.')
       return
     }
 
@@ -107,6 +112,11 @@ export function FacebookConnection() {
     if (error) {
       toast(error.message)
       return
+    }
+    try {
+      window.sessionStorage.removeItem('spotlight-facebook-provider-token')
+    } catch {
+      // Ignore unavailable browser storage.
     }
     setMatches([])
     setHasSynced(false)
