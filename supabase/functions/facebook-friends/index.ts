@@ -141,10 +141,34 @@ Deno.serve(async (req) => {
       .select('id, display_name, username, avatar_id, avatar_path')
       .in('id', ids)
       .eq('discoverable', true)
+      .eq('is_test_account', false)
     if (profileError) throw profileError
 
+    const { data: connections, error: connectionsError } = await admin
+      .from('amigos')
+      .select('user_low, user_high')
+      .or(`user_low.eq.${userId},user_high.eq.${userId}`)
+    if (connectionsError) throw connectionsError
+
+    const { data: pendingRequests, error: requestsError } = await admin
+      .from('amigo_requests')
+      .select('sender_id, recipient_id')
+      .eq('status', 'pending')
+      .or(`sender_id.eq.${userId},recipient_id.eq.${userId}`)
+    if (requestsError) throw requestsError
+
+    const alreadyConnected = new Set((connections ?? []).map((row) =>
+      row.user_low === userId ? row.user_high : row.user_low,
+    ))
+    const requestCounterparts = new Set((pendingRequests ?? []).map((row) =>
+      row.sender_id === userId ? row.recipient_id : row.sender_id,
+    ))
+    const availableProfiles = (profiles ?? []).filter((profile) =>
+      !alreadyConnected.has(profile.id) && !requestCounterparts.has(profile.id),
+    )
+
     return json({
-      matches: profiles ?? [],
+      matches: availableProfiles,
       eligibleFriends: friendIds.size,
     })
   } catch (error) {
