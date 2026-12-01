@@ -1,0 +1,2 @@
+[functions.facebook-friends]
+verify_jwt = true
