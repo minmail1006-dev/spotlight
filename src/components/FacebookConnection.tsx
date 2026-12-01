@@ -53,14 +53,16 @@ export function FacebookConnection() {
   async function findFriends() {
     setBusy(true)
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
-    if (sessionError || !sessionData.session?.provider_token) {
+    const providerToken = sessionData.session?.provider_token
+      ?? window.sessionStorage.getItem('spotlight-facebook-provider-token')
+    if (sessionError || !providerToken) {
       setBusy(false)
       toast('Facebook access needs refreshing. Please reconnect Facebook.')
       return
     }
 
     const { data, error } = await supabase.functions.invoke('facebook-friends', {
-      body: { action: 'sync', providerToken: sessionData.session.provider_token },
+      body: { action: 'sync', providerToken },
     })
     setBusy(false)
     if (error || data?.error) {
