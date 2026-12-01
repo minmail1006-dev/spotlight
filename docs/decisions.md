@@ -32,3 +32,5 @@ The course requires that the build can be explained and justified. Each line: de
 | 26 | The map code is loaded only when the map is opened | The map library is large; the rest of the app stays fast on mobile data. |
 
 | 27 | Facebook is an optional linked identity, not a replacement login | Users keep their existing Spotlight account; discovery is limited to Facebook friends who also use the app and grant access. |
+| 28 | Facebook friend matching uses app-scoped IDs transformed with a server-only HMAC key | The database stores only keyed hashes, never raw Facebook IDs or provider access tokens; the Edge Function checks the token belongs to the signed-in linked identity. |
+| 29 | Facebook friend matches are suggestions, not automatic friendships | A person must still send and accept the existing Amigo request; only profiles marked discoverable are shown. |
