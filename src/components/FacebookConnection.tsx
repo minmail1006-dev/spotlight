@@ -1,16 +1,30 @@
 import { useState } from 'react'
+import { Avatar } from './ui'
 import { useAuth } from '../lib/auth'
 import { useToast } from './ui'
-import { supabase } from '../lib/supabase'
+import { errorMessage, supabase } from '../lib/supabase'
+import { logEvent } from '../lib/log'
+
+type FacebookMatch = {
+  id: string
+  display_name: string
+  username: string
+  avatar_id?: string | null
+  avatar_path?: string | null
+}
 
 /**
- * Links Facebook to the currently signed-in Spotlight account.
- * This deliberately does not sign the user out or create a second account.
+ * Optional Facebook identity linking and privacy-preserving friend matching.
+ * The provider token is sent only to the authenticated Edge Function and is
+ * never written to the database or browser logs.
  */
 export function FacebookConnection() {
   const { session } = useAuth()
   const toast = useToast()
   const [busy, setBusy] = useState(false)
+  const [matches, setMatches] = useState<FacebookMatch[]>([])
+  const [hasSynced, setHasSynced] = useState(false)
+  const [busyId, setBusyId] = useState<string | null>(null)
 
   const facebookIdentity = session?.user.identities?.find(
     (identity) => identity.provider === 'facebook',
@@ -27,17 +41,76 @@ export function FacebookConnection() {
     const { error } = await supabase.auth.linkIdentity({
       provider: 'facebook',
       options: {
-        scopes: 'email,user_friends',
+        scopes: 'user_friends',
         redirectTo,
       },
     })
     setBusy(false)
 
+    if (error) toast(error.message)
+  }
+
+  async function findFriends() {
+    setBusy(true)
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
+    if (sessionError || !sessionData.session?.provider_token) {
+      setBusy(false)
+      toast('Facebook access needs refreshing. Please reconnect Facebook.')
+      return
+    }
+
+    const { data, error } = await supabase.functions.invoke('facebook-friends', {
+      body: { action: 'sync', providerToken: sessionData.session.provider_token },
+    })
+    setBusy(false)
+    if (error || data?.error) {
+      toast(data?.error || errorMessage(error))
+      return
+    }
+
+    setMatches((data?.matches ?? []) as FacebookMatch[])
+    setHasSynced(true)
+    await logEvent('facebook_friends_synced', {
+      meta: { eligible_friends: data?.eligibleFriends ?? 0, matches: data?.matches?.length ?? 0 },
+    })
+    toast(data?.matches?.length
+      ? `Found ${data.matches.length} Facebook friend${data.matches.length === 1 ? '' : 's'} on Spotlight`
+      : 'No eligible Facebook friends on Spotlight yet')
+  }
+
+  async function addFriend(userId: string) {
+    setBusyId(userId)
+    const { error } = await supabase.rpc('send_amigo_request', { p_recipient: userId })
+    setBusyId(null)
+    if (error) {
+      toast(errorMessage(error))
+      return
+    }
+    setMatches((current) => current.filter((person) => person.id !== userId))
+    await logEvent('facebook_friend_request_sent')
+    toast('Amigo request sent')
+  }
+
+  async function disconnectFacebook() {
+    if (!facebookIdentity || !window.confirm('Disconnect Facebook and remove your saved friend matches?')) return
+    setBusy(true)
+    const { error: cleanupError } = await supabase.functions.invoke('facebook-friends', {
+      body: { action: 'disconnect' },
+    })
+    if (cleanupError) {
+      setBusy(false)
+      toast(errorMessage(cleanupError))
+      return
+    }
+    const { error } = await supabase.auth.unlinkIdentity(facebookIdentity)
+    setBusy(false)
     if (error) {
       toast(error.message)
       return
     }
-
+    setMatches([])
+    setHasSynced(false)
+    toast('Facebook disconnected')
   }
 
   return (
@@ -47,14 +120,40 @@ export function FacebookConnection() {
       {facebookIdentity ? (
         <>
           <p className="muted small">
-            Facebook is connected to your Spotlight account. Friend discovery will appear here when Meta grants the required access.
+            Facebook is connected. Spotlight only checks friends who also use this Facebook app and have allowed friend access.
           </p>
           <p className="small"><strong>Connected</strong></p>
+          <button type="button" className="btn btn-primary btn-block" onClick={findFriends} disabled={busy}>
+            {busy ? 'Looking for friends…' : hasSynced ? 'Refresh Facebook friends' : 'Find Facebook friends'}
+          </button>
+          {hasSynced && matches.length === 0 && (
+            <p className="muted small">No eligible Facebook friends found on Spotlight yet. More may appear when friends join and connect Facebook.</p>
+          )}
+          {matches.length > 0 && (
+            <div className="amigos-list">
+              <p className="small"><strong>Friends you may know</strong></p>
+              {matches.map((person) => (
+                <div className="amigo-row" key={person.id}>
+                  <Avatar name={person.display_name} avatarId={person.avatar_id} />
+                  <div className="grow">
+                    <strong>{person.display_name}</strong>
+                    <p className="muted small">@{person.username}</p>
+                  </div>
+                  <button type="button" className="btn btn-ghost btn-small" disabled={busyId === person.id} onClick={() => addFriend(person.id)}>
+                    Add
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+          <button type="button" className="btn btn-text btn-small" onClick={disconnectFacebook} disabled={busy}>
+            Disconnect Facebook
+          </button>
         </>
       ) : (
         <>
           <p className="muted small">
-            Connect Facebook to help discover people you already know on Spotlight. Your existing Spotlight account stays the same.
+            Connect Facebook to discover people you already know on Spotlight. Your existing Spotlight account stays the same.
           </p>
           <button
             type="button"
