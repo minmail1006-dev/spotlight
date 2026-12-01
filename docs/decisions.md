@@ -30,3 +30,5 @@ The course requires that the build can be explained and justified. Each line: de
 | 24 | Neighbourhood chips fly the map to an area; "Show on map" from each venue page | Lets users find places in a specific part of the city, as requested. |
 | 25 | Venue coordinates are plausible spots in the right neighbourhood | The venues are fictional; real coordinates would come from partner venues. |
 | 26 | The map code is loaded only when the map is opened | The map library is large; the rest of the app stays fast on mobile data. |
+
+| 27 | Facebook is an optional linked identity, not a replacement login | Users keep their existing Spotlight account; discovery is limited to Facebook friends who also use the app and grant access. |
