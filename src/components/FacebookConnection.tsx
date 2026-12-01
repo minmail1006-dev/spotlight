@@ -1,7 +1,6 @@
 import { useState } from 'react'
-import { Avatar } from './ui'
 import { useAuth } from '../lib/auth'
-import { useToast } from './ui'
+import { Avatar, useToast } from './ui'
 import { errorMessage, supabase } from '../lib/supabase'
 import { logEvent } from '../lib/log'
 
@@ -10,7 +9,6 @@ type FacebookMatch = {
   display_name: string
   username: string
   avatar_id?: string | null
-  avatar_path?: string | null
 }
 
 /**
