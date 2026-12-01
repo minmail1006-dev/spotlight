@@ -105,6 +105,7 @@ export default function Amigos() {
 
   const inviteText = encodeURIComponent('I’m trying Spotlight, an app for finding and making plans around Copenhagen. Have a look: https://minmail1006-dev.github.io/spotlight/')
   const inviteUrl = `https://wa.me/?text=${inviteText}`
+  const facebookInviteUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent('https://minmail1006-dev.github.io/spotlight/')}`
 
   return (
     <>
@@ -200,7 +201,7 @@ export default function Amigos() {
         <div className="row">
           <a className="btn btn-primary btn-small" href={inviteUrl} target="_blank" rel="noreferrer">WhatsApp</a>
           <a className="btn btn-ghost btn-small" href="https://www.messenger.com/" target="_blank" rel="noreferrer">Messenger</a>
-          <a className="btn btn-ghost btn-small" href={`sms:?&body=${inviteText}`}>Text message</a>
+          <a className="btn btn-ghost btn-small" href={facebookInviteUrl} target="_blank" rel="noreferrer">Facebook</a>
           <a className="btn btn-ghost btn-small" href={`mailto:?subject=Join%20me%20on%20Spotlight&body=${inviteText}`}>Email</a>
         </div>
       </section>
