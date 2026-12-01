@@ -39,7 +39,7 @@ export function FacebookConnection() {
     const { error } = await supabase.auth.linkIdentity({
       provider: 'facebook',
       options: {
-        scopes: 'email,user_friends',
+        scopes: 'email user_friends',
         redirectTo,
       },
     })
