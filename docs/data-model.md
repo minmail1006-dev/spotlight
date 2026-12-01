@@ -29,6 +29,7 @@ erDiagram
 | **redemptions** (Redemption) | plan_id, user_id, venue_id, discount_pct, code, local_date | Created by `check_in` when 2+ have checked in. Unique per user + venue + day. |
 | **reports** | reporter_id, plan_id, reported_user_id, reason, details, status | Report button. Users see their own; admin sees all. |
 | **events** | user_id, session_id, name, plan_id, venue_id, meta, created_at | Test log. Users can insert their own; only admins can read. |
+| **facebook_friend_index** | owner_id, facebook_id_hash, record_type, updated_at | Private matching index. Stores HMAC hashes only; no client access. Edge Function uses the service role after validating the linked Facebook token. |
 
 ## Functions (RPC)
 
@@ -47,3 +48,10 @@ erDiagram
 `session_start`, `view_venue`, `view_plan`, `view_map`, `map_select_venue`, `map_area`, `open_new_plan`, `plan_posted`*, `plan_joined`*,
 `plan_left`*, `plan_cancelled`*, `checkin_failed`*, `checked_in`*, `discount_unlocked`*,
 `report_filed`, `sign_out`, `data_reset`*  (* = logged by the database, cannot be skipped)
+
+
+## Facebook friend discovery
+
+`facebook-friends` is an authenticated Supabase Edge Function. It verifies the caller's Supabase JWT, checks the supplied short-lived Facebook provider token against the Facebook identity linked to that same Supabase user, fetches the app-eligible `/me/friends` list, and stores only HMAC-SHA256 hashes using the server-only `FACEBOOK_ID_HASH_SECRET`. It returns only matching Spotlight profiles whose `discoverable` setting is enabled. Friend suggestions never create friendships automatically; users still use the normal Amigo request flow. Disconnect removes that user's friend index and unlinks the Facebook identity.
+
+Meta only returns friends who have also used Facebook Login with this same app and granted the relevant access. App Review / Advanced Access may be required before this works for users outside app roles.
