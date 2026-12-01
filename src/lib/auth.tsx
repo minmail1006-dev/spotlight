@@ -41,7 +41,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let started = false
+    const cacheFacebookToken = (current: Session | null) => {
+      try {
+        if (current?.provider_token) {
+          window.sessionStorage.setItem('spotlight-facebook-provider-token', current.provider_token)
+        }
+        if (!current) window.sessionStorage.removeItem('spotlight-facebook-provider-token')
+      } catch {
+        // Friend discovery can ask the user to reconnect if browser storage is unavailable.
+      }
+    }
     supabase.auth.getSession().then(async ({ data }) => {
+      cacheFacebookToken(data.session)
       setSession(data.session)
       await loadProfile(data.session?.user.id)
       setLoading(false)
@@ -51,6 +62,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     })
     const { data: sub } = supabase.auth.onAuthStateChange((event, s) => {
+      cacheFacebookToken(s)
       setSession(s)
       // Defer the query so it does not run inside the auth callback
       setTimeout(() => loadProfile(s?.user.id), 0)
@@ -58,7 +70,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         started = true
         setTimeout(() => logEvent('session_start'), 0)
       }
-      if (event === 'SIGNED_OUT') started = false
+      if (event === 'SIGNED_OUT') {
+        started = false
+        cacheFacebookToken(null)
+      }
     })
     return () => sub.subscription.unsubscribe()
   }, [loadProfile])
