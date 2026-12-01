@@ -76,9 +76,15 @@ Deno.serve(async (req) => {
     if (!meResponse.ok || typeof me.id !== 'string') {
       return json({ error: 'Facebook access expired or was revoked. Please reconnect Facebook.' }, 401)
     }
-    const linkedFacebookId = facebookIdentity.identity_id ?? facebookIdentity.id
-    if (linkedFacebookId && me.id !== linkedFacebookId) {
-      return json({ error: 'The Facebook account returned does not match the account linked to Spotlight.' }, 403)
+    // identity.id is Supabase's internal identity-row UUID, not the Facebook user ID.
+    // Compare only the external provider ID (or its provider identity_data value).
+    const identityData = facebookIdentity.identity_data as Record<string, unknown> | undefined
+    const linkedFacebookId = facebookIdentity.identity_id ?? (typeof identityData?.id === 'string' ? identityData.id : undefined)
+    if (!linkedFacebookId) {
+      return json({ error: 'Spotlight could not verify the linked Facebook account. Please disconnect and reconnect Facebook.' }, 400)
+    }
+    if (me.id !== linkedFacebookId) {
+      return json({ error: 'The Facebook account returned does not match the account linked to Spotlight. Please reconnect using the same Facebook account.' }, 403)
     }
 
     const friendIds = new Set<string>()
