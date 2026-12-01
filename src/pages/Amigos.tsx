@@ -221,10 +221,7 @@ export default function Amigos() {
         <h2 className="display small-display">Know someone who’d use this?</h2>
         <p className="muted small">Send them a link to Spotlight.</p>
         <div className="row">
-          <a className="btn btn-primary btn-small" href={inviteUrl} target="_blank" rel="noreferrer">WhatsApp</a>
-          <a className="btn btn-ghost btn-small" href="https://www.messenger.com/" target="_blank" rel="noreferrer">Messenger</a>
-          <a className="btn btn-ghost btn-small" href={facebookInviteUrl} target="_blank" rel="noreferrer">Facebook</a>
-          <a className="btn btn-ghost btn-small" href={`mailto:?subject=Join%20me%20on%20Spotlight&body=${inviteText}`}>Email</a>
+          <button type="button" className="btn btn-primary btn-small" onClick={shareSpotlight}>Share Spotlight</button>
         </div>
       </section>
       <p className="muted small center">Amigos are people you’ve connected with. Being on the same Plan doesn’t add someone automatically.</p>
