@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import { useAuth } from '../lib/auth'
-import { logEvent } from '../lib/log'
 import { useToast } from './ui'
 import { supabase } from '../lib/supabase'
 
@@ -39,7 +38,6 @@ export function FacebookConnection() {
       return
     }
 
-    await logEvent('facebook_connect_started')
   }
 
   return (
