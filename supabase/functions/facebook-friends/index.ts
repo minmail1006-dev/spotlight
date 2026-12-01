@@ -138,7 +138,7 @@ Deno.serve(async (req) => {
 
     const { data: profiles, error: profileError } = await admin
       .from('profiles')
-      .select('id, display_name, username, avatar_id, avatar_path')
+      .select('id, display_name, username, avatar_id')
       .in('id', ids)
       .eq('discoverable', true)
       .eq('is_test_account', false)
