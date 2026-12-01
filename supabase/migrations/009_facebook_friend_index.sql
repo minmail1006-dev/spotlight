@@ -12,6 +12,8 @@ create index if not exists facebook_friend_index_hash_type_idx
   on public.facebook_friend_index (facebook_id_hash, record_type);
 
 alter table public.facebook_friend_index enable row level security;
+revoke all on public.facebook_friend_index from public, anon, authenticated;
+grant all on public.facebook_friend_index to service_role;
 
 -- No client policies: only the trusted Edge Function using the service role
 -- may read or write this private matching index.
