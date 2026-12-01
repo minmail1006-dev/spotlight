@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { Avatar, Empty, Spinner, TopBar, useToast } from '../components/ui'
 import { useAuth } from '../lib/auth'
+import { FacebookConnection } from '../components/FacebookConnection'
 import { errorMessage, supabase } from '../lib/supabase'
 
 type Lighter = { user_id: string; display_name: string; username?: string; avatar_path?: string | null; avatar_id?: string }
@@ -113,6 +114,8 @@ export default function Amigos() {
         <h1 className="display">Find people you know.</h1>
         <p className="muted">Search by name or username to send an Amigo request.</p>
       </section>
+
+      <FacebookConnection />
 
       <section className="card amigos-discovery">
         <div className="amigos-toggle-copy">
