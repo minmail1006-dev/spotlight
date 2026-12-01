@@ -48,6 +48,35 @@ export function FacebookConnection() {
     if (error) toast(error.message)
   }
 
+  async function reconnectFacebook() {
+    if (!facebookIdentity) {
+      await connectFacebook()
+      return
+    }
+
+    setBusy(true)
+    const { error: unlinkError } = await supabase.auth.unlinkIdentity(facebookIdentity)
+    if (unlinkError) {
+      setBusy(false)
+      toast(unlinkError.message)
+      return
+    }
+
+    try {
+      window.sessionStorage.removeItem('spotlight-facebook-provider-token')
+    } catch {
+      // Ignore unavailable browser storage.
+    }
+
+    const redirectTo = `${window.location.origin}${window.location.pathname}#/amigos`
+    const { error } = await supabase.auth.linkIdentity({
+      provider: 'facebook',
+      options: { scopes: 'user_friends', redirectTo },
+    })
+    setBusy(false)
+    if (error) toast(error.message)
+  }
+
   async function findFriends() {
     setBusy(true)
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
@@ -125,6 +154,9 @@ export function FacebookConnection() {
           <p className="small"><strong>Connected</strong></p>
           <button type="button" className="btn btn-primary btn-block" onClick={findFriends} disabled={busy}>
             {busy ? 'Looking for friends…' : hasSynced ? 'Refresh Facebook friends' : 'Find Facebook friends'}
+          </button>
+          <button type="button" className="btn btn-text btn-small" onClick={reconnectFacebook} disabled={busy}>
+            Refresh Facebook access
           </button>
           {hasSynced && matches.length === 0 && (
             <p className="muted small">No eligible Facebook friends found on Spotlight yet. More may appear when friends join and connect Facebook.</p>
