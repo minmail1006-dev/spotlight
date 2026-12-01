@@ -11,10 +11,99 @@ type FacebookMatch = {
   avatar_id?: string | null
 }
 
+type FacebookPermission = { permission: string; status: string }
+type FacebookLoginResponse = {
+  authResponse?: { accessToken: string; userID: string } | null
+}
+type FacebookSdk = {
+  init(options: { appId: string; cookie: boolean; xfbml: boolean; version: string }): void
+  login(
+    callback: (response: FacebookLoginResponse) => void,
+    options: { scope: string; auth_type: 'rerequest'; return_scopes: boolean },
+  ): void
+  api(path: string, callback: (response: { data?: FacebookPermission[]; error?: { message?: string } }) => void): void
+}
+
+declare global {
+  interface Window {
+    FB?: FacebookSdk
+    fbAsyncInit?: () => void
+  }
+}
+
+const FACEBOOK_APP_ID = '2191244821521250'
+const FACEBOOK_TOKEN_KEY = 'spotlight-facebook-provider-token'
+
+let facebookSdkPromise: Promise<FacebookSdk> | null = null
+
+function loadFacebookSdk(): Promise<FacebookSdk> {
+  if (window.FB) return Promise.resolve(window.FB)
+  if (facebookSdkPromise) return facebookSdkPromise
+
+  facebookSdkPromise = new Promise((resolve, reject) => {
+    window.fbAsyncInit = () => {
+      if (!window.FB) {
+        reject(new Error('Facebook could not initialise. Please try again.'))
+        return
+      }
+      window.FB.init({
+        appId: FACEBOOK_APP_ID,
+        cookie: true,
+        xfbml: false,
+        version: 'v27.0',
+      })
+      resolve(window.FB)
+    }
+
+    const existing = document.getElementById('facebook-jssdk')
+    if (!existing) {
+      const script = document.createElement('script')
+      script.id = 'facebook-jssdk'
+      script.async = true
+      script.defer = true
+      script.crossOrigin = 'anonymous'
+      script.src = 'https://connect.facebook.net/en_US/sdk.js'
+      script.onerror = () => reject(new Error('Facebook login could not load. Check your connection and try again.'))
+      document.head.appendChild(script)
+    }
+  }).catch((error) => {
+    facebookSdkPromise = null
+    throw error
+  })
+
+  return facebookSdkPromise
+}
+
+function requestFacebookFriendToken(): Promise<string> {
+  return loadFacebookSdk().then((facebook) => new Promise((resolve, reject) => {
+    facebook.login((loginResponse) => {
+      const accessToken = loginResponse.authResponse?.accessToken
+      if (!accessToken) {
+        reject(new Error('Facebook login was cancelled or did not return access.'))
+        return
+      }
+
+      facebook.api('/me/permissions', (permissionResponse) => {
+        const friendPermission = permissionResponse.data?.find(
+          (permission) => permission.permission === 'user_friends',
+        )
+        if (friendPermission?.status !== 'granted') {
+          reject(new Error('Facebook has not granted friend-list access. Please allow the Friends permission in the Facebook prompt.'))
+          return
+        }
+        resolve(accessToken)
+      })
+    }, {
+      scope: 'email,user_friends',
+      auth_type: 'rerequest',
+      return_scopes: true,
+    })
+  }))
+}
+
 /**
  * Optional Facebook identity linking and privacy-preserving friend matching.
- * The provider token is sent only to the authenticated Edge Function and is
- * never written to the database or browser logs.
+ * The short-lived provider token is used only for the authenticated sync request.
  */
 export function FacebookConnection() {
   const { session } = useAuth()
@@ -50,17 +139,17 @@ export function FacebookConnection() {
 
   async function findFriends() {
     setBusy(true)
-    const { data: sessionData, error: sessionError } = await supabase.auth.getSession()
-    let cachedProviderToken: string | null = null
+    let providerToken: string
     try {
-      cachedProviderToken = window.sessionStorage.getItem('spotlight-facebook-provider-token')
-    } catch {
-      // Continue with the in-memory session token if browser storage is blocked.
-    }
-    const providerToken = sessionData.session?.provider_token ?? cachedProviderToken
-    if (sessionError || !providerToken) {
+      providerToken = await requestFacebookFriendToken()
+      try {
+        window.sessionStorage.setItem(FACEBOOK_TOKEN_KEY, providerToken)
+      } catch {
+        // The token is still available in memory for this request.
+      }
+    } catch (error) {
       setBusy(false)
-      toast('Facebook is linked, but Spotlight did not receive its access token. The connection callback needs another attempt.')
+      toast(error instanceof Error ? error.message : 'Facebook could not provide friend access.')
       return
     }
 
@@ -114,7 +203,7 @@ export function FacebookConnection() {
       return
     }
     try {
-      window.sessionStorage.removeItem('spotlight-facebook-provider-token')
+      window.sessionStorage.removeItem(FACEBOOK_TOKEN_KEY)
     } catch {
       // Ignore unavailable browser storage.
     }
@@ -134,7 +223,7 @@ export function FacebookConnection() {
           </p>
           <p className="small"><strong>Connected</strong></p>
           <button type="button" className="btn btn-primary btn-block" onClick={findFriends} disabled={busy}>
-            {busy ? 'Looking for friends…' : hasSynced ? 'Refresh Facebook friends' : 'Find Facebook friends'}
+            {busy ? 'Opening Facebook…' : hasSynced ? 'Find Facebook friends again' : 'Find Facebook friends'}
           </button>
           {hasSynced && matches.length === 0 && (
             <p className="muted small">No eligible Facebook friends found on Spotlight yet. More may appear when friends join and connect Facebook.</p>
