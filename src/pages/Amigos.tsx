@@ -103,9 +103,31 @@ export default function Amigos() {
     toast('Amigo removed')
   }
 
-  const inviteText = encodeURIComponent('I’m trying Spotlight, an app for finding and making plans around Copenhagen. Have a look: https://minmail1006-dev.github.io/spotlight/')
-  const inviteUrl = `https://wa.me/?text=${inviteText}`
-  const facebookInviteUrl = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent('https://minmail1006-dev.github.io/spotlight/')}`
+  async function shareSpotlight() {
+    const shareData = {
+      title: 'Join me on Spotlight',
+      text: 'I’m trying Spotlight, an app for finding and making plans around Copenhagen. Have a look:',
+      url: 'https://minmail1006-dev.github.io/spotlight/',
+    }
+
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData)
+      } catch (error) {
+        if (error instanceof Error && error.name !== 'AbortError') {
+          toast('Could not open sharing. Please try copying the link instead.')
+        }
+      }
+      return
+    }
+
+    try {
+      await navigator.clipboard.writeText(`${shareData.text} ${shareData.url}`)
+      toast('Invite link copied. You can paste it into any app.')
+    } catch {
+      toast('Sharing is not available in this browser. Try opening Spotlight on your phone.')
+    }
+  }
 
   return (
     <>
