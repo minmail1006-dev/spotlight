@@ -151,7 +151,20 @@ export function FacebookConnection() {
     })
     setBusy(false)
     if (error || data?.error) {
-      toast(data?.error || errorMessage(error))
+      // Supabase invoke errors can hide the Edge Function's JSON response body.
+      let detail = data?.error as string | undefined
+      if (!detail && error && typeof error === 'object' && 'context' in error) {
+        const context = (error as { context?: unknown }).context
+        if (context instanceof Response) {
+          try {
+            const payload = await context.clone().json() as { error?: string }
+            detail = payload?.error
+          } catch {
+            // Fall back to the SDK error message below.
+          }
+        }
+      }
+      toast(detail || errorMessage(error))
       return
     }
 
