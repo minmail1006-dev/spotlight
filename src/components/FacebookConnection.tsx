@@ -38,7 +38,7 @@ function loadFacebookSdk(): Promise<FacebookSdk> {
   if (window.FB) return Promise.resolve(window.FB)
   if (facebookSdkPromise) return facebookSdkPromise
 
-  facebookSdkPromise = new Promise((resolve, reject) => {
+  facebookSdkPromise = new Promise<FacebookSdk>((resolve, reject) => {
     window.fbAsyncInit = () => {
       if (!window.FB) {
         reject(new Error('Facebook could not initialise. Please try again.'))
@@ -69,7 +69,7 @@ function loadFacebookSdk(): Promise<FacebookSdk> {
     throw error
   })
 
-  return facebookSdkPromise
+  return facebookSdkPromise!
 }
 
 function requestFacebookFriendToken(): Promise<string> {
